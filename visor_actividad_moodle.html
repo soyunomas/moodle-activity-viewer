@@ -1437,9 +1437,20 @@
                 const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
                 const lastDayOfMonth = new Date(currentYear, currentMonth + 1, 0); 
 
-                startDateInput.valueAsDate = firstDayOfMonth;
-                endDateInput.valueAsDate = lastDayOfMonth;
+                startDateInput.value = localDateKey(firstDayOfMonth);
+                endDateInput.value = localDateKey(lastDayOfMonth);
             }
+        }
+
+        // Los CSV y los filtros se interpretan en días del calendario local, no UTC.
+        function localDateKey(date) {
+            const pad = (value, length = 2) => String(value).padStart(length, '0');
+            return `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+        }
+
+        function readLocalDate(value) {
+            const date = new Date(value + 'T00:00:00');
+            return Number.isNaN(date.getTime()) ? null : date;
         }
 
         function setDefaultTimes() {
@@ -1755,11 +1766,11 @@
 
                         if (minTimestamp !== Infinity) {
                             minDateFromLog = new Date(minTimestamp);
-                            startDateInput.valueAsDate = minDateFromLog;
+                            startDateInput.value = localDateKey(minDateFromLog);
                         } else { minDateFromLog = null; setDefaultDates(); }
                         if (maxTimestamp !== -Infinity) {
                             maxDateFromLog = new Date(maxTimestamp);
-                            endDateInput.valueAsDate = maxDateFromLog;
+                            endDateInput.value = localDateKey(maxDateFromLog);
                         } else { maxDateFromLog = null; setDefaultDates(); }
                     } else {
                          minDateFromLog = null; maxDateFromLog = null; setDefaultDates(); 
@@ -2038,8 +2049,8 @@
             }
             updateFilterSummary();
 
-            const startDateVal = startDateInput.valueAsDate;
-            const endDateVal = endDateInput.valueAsDate;
+            const startDateVal = readLocalDate(startDateInput.value);
+            const endDateVal = readLocalDate(endDateInput.value);
             const startTimeString = startTimeFilter.value;
             const endTimeString = endTimeFilter.value;    
             const selectedUser = userFilterSelect.value;
@@ -2138,7 +2149,7 @@
                 userActivityAllFiltered[row.FULL_NAME || "Usuario Desconocido"] = (userActivityAllFiltered[row.FULL_NAME || "Usuario Desconocido"] || 0) + 1;
                 const eventDate = row.PARSED_TIME;
                 if (eventDate) {
-                    uniqueEventDates.add(eventDate.toISOString().split('T')[0]);
+                    uniqueEventDates.add(localDateKey(eventDate));
                 }
             });
             const uniqueUsers = Object.keys(userActivityAllFiltered).length;
@@ -2239,7 +2250,7 @@
             const endDateLoop = new Date(filterEndDate.valueOf());
 
             while(currentDate <= endDateLoop) {
-                const dayKey = currentDate.toISOString().split('T')[0];
+                const dayKey = localDateKey(currentDate);
                 eventsByDay[dayKey] = 0;
                 currentDate.setDate(currentDate.getDate() + 1);
             }
@@ -2247,7 +2258,7 @@
             data.forEach(row => {
                 const eventDate = row.PARSED_TIME;
                 if (eventDate && eventDate >= filterStartDate && eventDate <= filterEndDate) {
-                    const dayKey = eventDate.toISOString().split('T')[0];
+                    const dayKey = localDateKey(eventDate);
                     if(eventsByDay.hasOwnProperty(dayKey)){
                        eventsByDay[dayKey]++;
                     }
@@ -2359,7 +2370,7 @@
             data.forEach(row => {
                 const eventDate = row.PARSED_TIME;
                 if (!eventDate) return; 
-                const dayKey = eventDate.toISOString().split('T')[0];
+                const dayKey = localDateKey(eventDate);
                 if (!dailyActivity[dayKey]) {
                     dailyActivity[dayKey] = { users: new Set(), eventCount: 0, date: eventDate };
                 }
@@ -2427,7 +2438,7 @@
                 const userName = row.FULL_NAME || "Usuario Desconocido";
                 const eventDate = row.PARSED_TIME;
                 if (!eventDate) return;
-                const dayKey = eventDate.toISOString().split('T')[0];
+                const dayKey = localDateKey(eventDate);
 
                 if (!studentProfiles[userName]) {
                     studentProfiles[userName] = { activeDays: new Set(), totalEvents: 0 };
@@ -2910,8 +2921,8 @@
         }
 
         function renderDashEventsOverTimeChart() {
-            const sDate = startDateInput.valueAsDate ? new Date(startDateInput.valueAsDate.valueOf()) : new Date();
-            const eDate = endDateInput.valueAsDate ? new Date(endDateInput.valueAsDate.valueOf()) : new Date();
+            const sDate = readLocalDate(startDateInput.value) ?? new Date();
+            const eDate = readLocalDate(endDateInput.value) ?? new Date();
             sDate.setHours(0,0,0,0);
             eDate.setHours(23,59,59,999);
 
@@ -3382,8 +3393,8 @@
             }
             
             let titleForChart = "";
-            const sDateModal = startDateInput.valueAsDate ? new Date(startDateInput.valueAsDate.valueOf()) : new Date();
-            const eDateModal = endDateInput.valueAsDate ? new Date(endDateInput.valueAsDate.valueOf()) : new Date();
+            const sDateModal = readLocalDate(startDateInput.value) ?? new Date();
+            const eDateModal = readLocalDate(endDateInput.value) ?? new Date();
             sDateModal.setHours(0,0,0,0);
             eDateModal.setHours(23,59,59,999);
             
@@ -4107,8 +4118,8 @@
                     mostActiveUser: dashMostActiveUserEl.textContent
                 },
                 filters: {
-                    startDate: startDateInput.valueAsDate ? startDateInput.valueAsDate.toLocaleDateString('es-ES') : 'N/A',
-                    endDate: endDateInput.valueAsDate ? endDateInput.valueAsDate.toLocaleDateString('es-ES') : 'N/A',
+                    startDate: readLocalDate(startDateInput.value)?.toLocaleDateString('es-ES') ?? 'N/A',
+                    endDate: readLocalDate(endDateInput.value)?.toLocaleDateString('es-ES') ?? 'N/A',
                     startTime: startTimeFilter.value,
                     endTime: endTimeFilter.value,
                     user: userFilterSelect.options[userFilterSelect.selectedIndex].text,

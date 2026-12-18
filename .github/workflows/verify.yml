@@ -16,3 +16,4 @@ jobs:
           node tests/ui_integrity.test.js
           node tests/ai_report.test.js
           node tests/ai_report_ui.test.js
+          node tests/date_filters.test.js
